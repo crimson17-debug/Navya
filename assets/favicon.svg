@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0b0d10"/>
+  <g fill="none" stroke="#c6ff3d" stroke-width="4" stroke-linecap="round">
+    <path d="M10 22V10h12"/><path d="M42 10h12v12"/><path d="M54 42v12H42"/><path d="M22 54H10V42"/>
+  </g>
+  <text x="32" y="41" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="22" fill="#eef1ea">NM</text>
+</svg>

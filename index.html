@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Navya Made · Builder in Autonomous Mode</title>
+  <meta name="description" content="Navya Made: CSE undergrad at IIITDM Kurnool, computer vision on an autonomous vehicle team, AWS Student Builder Group Leader, IBM SkillsBuild ’26 National Finalist, 2× hackathon winner, founder of Nexara9." />
+  <meta name="theme-color" content="#05070b" />
+  <meta property="og:title" content="Navya Made · Builder in Autonomous Mode" />
+  <meta property="og:description" content="Computer vision · AWS SBGL · 2× hackathon winner · Building Nexara9" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/navya.jpg" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+
+  <script>
+    // Theme before first paint (no flash). Night is the default drive.
+    (function () {
+      var d = document.documentElement, t = null;
+      try { t = localStorage.getItem("nm-theme-v3"); } catch (e) {}
+      if (t === "day" || t === "night") d.dataset.theme = t;
+      d.classList.add("js");
+    })();
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- ============ 3D WORLD (fixed, behind everything) ============ -->
+  <canvas class="world" id="world" aria-hidden="true"></canvas>
+  <div class="world-fallback" aria-hidden="true"><div class="wf__sky"></div><div class="wf__grid"></div></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="tags3d" id="tags3d" aria-hidden="true"></div>
+
+  <!-- ============ BOOT ============ -->
+  <div class="boot" id="boot" aria-hidden="true">
+    <div class="boot__inner">
+      <div class="boot__logo"><span>[</span> NM <span>]</span></div>
+      <ol class="boot__log mono" id="bootLog"></ol>
+      <div class="boot__bar"><span id="bootBar"></span></div>
+      <p class="boot__skip mono">click to skip</p>
+    </div>
+  </div>
+
+  <!-- ============ CURSOR ============ -->
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <span class="cursor__ring"></span>
+    <span class="cursor__dot"></span>
+    <span class="cursor__xy mono" id="cursorXY"></span>
+  </div>
+
+  <!-- ============ HUD FRAME ============ -->
+  <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <!-- ============ NAV ============ -->
+  <header class="nav" id="nav">
+    <a href="#top" class="nav__brand" aria-label="Navya Made, back to top">
+      <span class="nav__corner">[</span>NM<span class="nav__corner">]</span>
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="#about" data-nav><span class="mono">01</span>About</a>
+      <a href="#route" data-nav><span class="mono">02</span>Route</a>
+      <a href="#made" data-nav><span class="mono">03</span>Made</a>
+      <a href="#wins" data-nav><span class="mono">04</span>Wins</a>
+      <a href="#stack" data-nav><span class="mono">05</span>Stack</a>
+      <a href="#contact" data-nav><span class="mono">06</span>Contact</a>
+    </nav>
+    <div class="nav__actions">
+      <button class="chip-btn chip-btn--ap" id="autoBtn" data-autopilot aria-pressed="false" title="Autonomous mode: the car drives the whole route (A or N)">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M3.5 10.5h6M14.5 10.5h6M12 14.6V21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="chip-btn__label ap-label" data-off="Autopilot" data-on="Driving…">Autopilot</span>
+      </button>
+      <button class="chip-btn" id="perceptionBtn" aria-pressed="false" title="Perception mode: see what the car sees (P)">
+        <span class="dot"></span><span class="chip-btn__label">Perception</span>
+      </button>
+      <button class="icon-btn" id="soundBtn" aria-pressed="false" aria-label="Engine sound" title="Engine sound (M)">
+        <svg class="i-snd-off" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4.5V5L7 9.5H3Z"/><path d="m16 9.5 5 5m0-5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="i-snd-on" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4.5V5L7 9.5H3Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="themeBtn" aria-label="Switch between night and day drive" title="Night / day (T)">
+        <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M20.7 14.6A8.5 8.5 0 0 1 9.4 3.3a.6.6 0 0 0-.8-.7A10 10 0 1 0 21.4 15.4a.6.6 0 0 0-.7-.8Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></g></svg>
+      </button>
+      <button class="icon-btn kbd-btn" id="cmdBtn" aria-label="Open command palette" title="Command palette (Ctrl/⌘ K)">
+        <kbd>⌘K</kbd>
+      </button>
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mnav">
+        <span class="menu-btn__bars" aria-hidden="true"><i></i><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ MOBILE MENU ============ -->
+  <div class="mnav" id="mnav" hidden>
+    <nav class="mnav__links" aria-label="Mobile">
+      <a href="#about"><span class="mono">01</span>About</a>
+      <a href="#route"><span class="mono">02</span>Route</a>
+      <a href="#made"><span class="mono">03</span>Made</a>
+      <a href="#wins"><span class="mono">04</span>Wins</a>
+      <a href="#stack"><span class="mono">05</span>Stack</a>
+      <a href="#contact"><span class="mono">06</span>Contact</a>
+    </nav>
+    <div class="mnav__foot">
+      <a class="btn btn--gold" href="https://nexara9.me/" target="_blank" rel="noopener">Visit Nexara9 ↗</a>
+      <a class="btn btn--ghost" href="assets/Navya_Made_Resume.pdf" download>Résumé ↓</a>
+    </div>
+  </div>
+
+  <main id="main">
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="top" data-scene="hero" aria-label="Introduction">
+      <div class="hud hud--tl mono" aria-hidden="true">
+        <span class="hud__k">SYS</span> NM-01 · PERCEPTION STACK v9<br />
+        <span class="hud__k">MODE</span> <span class="lime">AUTONOMOUS</span><br />
+        <span class="hud__k">FPS</span> <span id="fps">60</span> <span class="hud__k">PTS</span> <span id="ptsHud">—</span>
+      </div>
+      <div class="hud hud--tr mono" aria-hidden="true">
+        <span class="hud__k">GPS</span> 15.83°N 78.04°E<br />
+        <span class="hud__k">LOC</span> KURNOOL · AP · IN<br />
+        <span class="hud__k">IST</span> <span id="clock">--:--:--</span>
+      </div>
+
+      <div class="hero__content">
+        <p class="hero__eyebrow mono">
+          <span class="pulse"></span> Now building <a class="nx" href="https://nexara9.me/" target="_blank" rel="noopener">Nexara9</a> <span aria-hidden="true">↗</span>
+        </p>
+
+        <h1 class="hero__name" data-det data-label="person · navya_made 0.99">
+          <span class="sr-only">Navya Made</span>
+          <span class="hero__line" aria-hidden="true"><span class="hero__first" data-split>Navya</span></span>
+          <span class="hero__line" aria-hidden="true"><span class="hero__last serif" data-split>Made</span><span class="hero__dot">.</span></span>
+        </h1>
+
+        <p class="hero__lede">
+          I teach machines to <em class="serif">see the road</em>, lead builders on AWS,
+          and turn campus communities into launchpads.
+          <span class="muted">CSE @ IIITDM Kurnool · IBM SkillsBuild ’26 National Finalist.</span>
+        </p>
+
+        <div class="hero__cta">
+          <a class="btn btn--primary magnetic" href="#about">
+            <span>Start the drive</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12l7 7 7-7"/></svg>
+          </a>
+          <button class="btn btn--ghost btn--ap magnetic" type="button" data-autopilot aria-pressed="false">
+            <span class="ap-dot" aria-hidden="true"></span><span class="ap-label" data-off="Autonomous mode" data-on="Stop autopilot">Autonomous mode</span> <kbd>A</kbd>
+          </button>
+          <a class="btn btn--ghost magnetic" href="assets/Navya_Made_Resume.pdf" download>
+            <span>Download résumé</span>
+            <span class="mono small">.pdf</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="hero__hint mono" aria-hidden="true">
+        <span class="hero__hint-scroll"><i class="wheel"></i> SCROLL TO ACCELERATE</span>
+        <span class="hero__hint-rev">HOLD ANYWHERE TO REV</span>
+      </div>
+    </section>
+
+    <!-- ============ TICKER ============ -->
+    <div class="ticker" aria-label="Highlights">
+      <div class="ticker__band ticker__band--a">
+        <div class="ticker__track">
+          <ul class="ticker__list">
+            <li>Building Nexara9</li><li>IBM SkillsBuild ’26 National Finalist</li><li>AWS Student Builder Group Leader</li><li>2× Hackathon Winner</li><li>Aspire Leadership Program · Cohort 2</li><li>Flipkart GRiD 8.0 Semi-finalist</li><li>OSC Global ’26 Contributor</li><li>GSSoC ’25</li><li>OSC India ’25</li>
+          </ul>
+          <ul class="ticker__list" aria-hidden="true">
+            <li>Building Nexara9</li><li>IBM SkillsBuild ’26 National Finalist</li><li>AWS Student Builder Group Leader</li><li>2× Hackathon Winner</li><li>Aspire Leadership Program · Cohort 2</li><li>Flipkart GRiD 8.0 Semi-finalist</li><li>OSC Global ’26 Contributor</li><li>GSSoC ’25</li><li>OSC India ’25</li>
+          </ul>
+        </div>
+      </div>
+      <div class="ticker__band ticker__band--b" aria-hidden="true">
+        <div class="ticker__track ticker__track--rev">
+          <ul class="ticker__list">
+            <li>Computer Vision</li><li>YOLOv8</li><li>Lane Detection</li><li>AWS</li><li>Community</li><li>Compilers</li><li>Autonomous Drones</li><li>Product</li><li>Open Source</li>
+          </ul>
+          <ul class="ticker__list">
+            <li>Computer Vision</li><li>YOLOv8</li><li>Lane Detection</li><li>AWS</li><li>Community</li><li>Compilers</li><li>Autonomous Drones</li><li>Product</li><li>Open Source</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ ABOUT / TELEMETRY ============ -->
+    <section class="section about" id="about" data-scene="about" aria-labelledby="about-title">
+      <header class="interlude container" data-interlude>
+        <span class="interlude__idx mono">[ 01 ] · WAYPOINT · TELEMETRY</span>
+        <h2 id="about-title" class="interlude__title"><span data-split>Telemetry</span><span class="serif muted interlude__alt"> / about</span></h2>
+        <p class="interlude__sub">Who’s in the driver’s seat. Spoiler: nobody, it’s autonomous.</p>
+      </header>
+
+      <div class="container about__grid">
+        <div class="about__text">
+          <p class="about__big" id="aboutBig">
+            Hi, I’m Navya. I like the part of engineering where
+            <span class="hl">software meets the physical world</span>:
+            cameras on cars, sensors on drones, and the people who build them.
+          </p>
+          <div class="panel about__body" data-reveal>
+            <p>
+              I’m a third-year Computer Science student at <strong>IIITDM Kurnool</strong>. Since 2025 I’ve been the
+              computer-vision member of our <strong>autonomous self-driving vehicle</strong> team, working on lane
+              detection and object detection with YOLOv8, OpenCV and Roboflow. I started the first
+              <strong>AWS Student Builder Group</strong> on campus and coordinate the <strong>DataWorks Club</strong>.
+            </p>
+            <p>
+              I also build things for fun and for real: a compiler for my own language, an agent that recovers lost
+              revenue, and an AI study dashboard. My team took our idea from the IBM SkillsBuild regionals all the way
+              to the <strong>national finale</strong>. I’m also building
+              <a class="nx" href="https://nexara9.me/" target="_blank" rel="noopener">Nexara9</a>, an open venture
+              that runs several projects. On the side, I tutor Probability, Statistics, Operating Systems and
+              Computer Networks.
+            </p>
+            <div class="about__now" data-det data-label="status · live">
+              <span class="pulse"></span>
+              <div>
+                <div class="mono small muted">NOW IN KURNOOL · <span id="clock2">--:--</span> IST</div>
+                <div>Building <span class="nx">Nexara9</span> · Leading AWS SBG · Detecting lanes</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="about__side">
+          <figure class="subject tilt" id="subject" data-reveal data-det data-label="person · navya_made 0.99">
+            <div class="subject__frame">
+              <img class="subject__img" src="assets/navya.jpg" alt="Portrait of Navya Made standing in front of a tiled building on campus, smiling" width="720" height="900" loading="lazy" />
+              <canvas class="subject__cloud" id="portraitCanvas" aria-hidden="true"></canvas>
+              <div class="subject__scan" aria-hidden="true"></div>
+              <div class="subject__box" aria-hidden="true"><span>person · navya_made 0.99</span></div>
+              <div class="subject__hud mono" aria-hidden="true">
+                <span><i class="rec"></i> CAM_02 · <span id="subjectMode">POINT CLOUD</span></span>
+                <span id="subjectPts">LIVE</span>
+              </div>
+              <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <figcaption class="subject__cap mono">
+              <span>ID: NAVYA_MADE</span>
+              <span class="subject__hint">hover to scatter · tap to resolve</span>
+              <span class="lime">CLASS: BUILDER</span>
+            </figcaption>
+          </figure>
+
+          <div class="stats">
+            <div class="stat panel" data-reveal data-det data-label="metric 0.98">
+              <div class="stat__num"><span data-count="2">0</span>×</div>
+              <div class="stat__lbl">Hackathon wins</div>
+              <svg class="stat__arc" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" pathLength="100" style="--p:100"/></svg>
+            </div>
+            <div class="stat panel" data-reveal data-det data-label="metric 0.97">
+              <div class="stat__num"><span data-count="12">0</span></div>
+              <div class="stat__lbl">Certifications</div>
+              <svg class="stat__arc" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" pathLength="100" style="--p:80"/></svg>
+            </div>
+            <div class="stat panel" data-reveal data-det data-label="metric 0.96">
+              <div class="stat__num"><span data-count="20">0</span><small>mo</small></div>
+              <div class="stat__lbl">On the autonomous vehicle team</div>
+              <svg class="stat__arc" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" pathLength="100" style="--p:66"/></svg>
+            </div>
+            <div class="stat panel" data-reveal data-det data-label="metric 0.95">
+              <div class="stat__num"><span data-count="30">0</span></div>
+              <div class="stat__lbl">Skills endorsed on LinkedIn</div>
+              <svg class="stat__arc" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" pathLength="100" style="--p:90"/></svg>
+            </div>
+            <div class="stat stat--wide panel" data-reveal data-det data-label="edu · iiitdm 0.99">
+              <div class="stat__row">
+                <div>
+                  <div class="stat__lbl">B.Tech · CSE · IIITDM Kurnool · 3rd year</div>
+                  <div class="mono small muted">AUG 2024 → JUL 2028</div>
+                </div>
+                <div class="stat__num stat__num--sm"><span id="eduPct">0</span>%</div>
+              </div>
+              <div class="progress"><span id="eduBar"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ THE ROUTE (EXPERIENCE, chronological) ============ -->
+    <section class="section route" id="route" data-scene="route" aria-labelledby="route-title">
+      <header class="interlude container" data-interlude>
+        <span class="interlude__idx mono">[ 02 ] · WAYPOINT · 2024 → NOW</span>
+        <h2 id="route-title" class="interlude__title"><span data-split>The Route</span><span class="serif muted interlude__alt"> / experience</span></h2>
+        <p class="interlude__sub">Every role and milestone so far, plotted as a drive from origin to now. Each one is a gantry on the road. Keep scrolling and the car drives under them.</p>
+      </header>
+
+      <div class="container">
+        <ol class="stops" id="stops">
+          <li class="stop" data-kind="origin" data-date="2024 · AUG" data-short="B.Tech CSE · IIITDM Kurnool">
+            <div class="stop__marker mono"><span>2024 · AUG</span><i>ORIGIN</i></div>
+            <article class="stop__card panel" data-det data-label="edu · btech 0.99">
+              <div class="stop__meta mono">Aug 2024 – Jul 2028</div>
+              <h3>B.Tech, Computer Science &amp; Engineering</h3>
+              <p class="stop__org">Indian Institute of Information Technology Design &amp; Manufacturing, Kurnool</p>
+              <p>Where the drive started.</p>
+              <ul class="pills"><li>Data Structures</li><li>Oracle DB</li><li>Pandas</li><li>NumPy</li></ul>
+            </article>
+          </li>
+
+          <li class="stop stop--feature" data-kind="role" data-date="2025 · APR" data-short="Self-Driving Vehicle · CV">
+            <div class="stop__marker mono"><span>2025 · APR</span><i>ROLE</i></div>
+            <article class="stop__card panel" data-det data-label="project · av 0.99">
+              <div class="stop__meta mono"><span class="tag tag--live">● Present</span> Apr 2025 – now · 1 yr 8 mo · On-site</div>
+              <h3>Autonomous Self-Driving Vehicle: CV Member</h3>
+              <p class="stop__org">IIITDM Kurnool · Navya AV team</p>
+              <p>I work on <strong>lane detection</strong> and <strong>object detection</strong>. The team built object detection on <strong>YOLOv8</strong> and is now moving into AI applications and lane detection.</p>
+              <ul class="pills"><li>OpenCV</li><li>YOLOv8</li><li>Roboflow</li><li>Lane Detection</li></ul>
+              <a class="link-arrow" href="#lab">Try the perception lab →</a>
+            </article>
+          </li>
+
+          <li class="stop stop--mini" data-kind="milestone" data-date="2025 · DEC" data-short="NexGen + UDBHAV">
+            <div class="stop__marker mono"><span>2025 · DEC</span><i>★</i></div>
+            <article class="stop__card panel" data-det data-label="milestone 0.94">
+              <span class="mile mono">★ Milestone</span>
+              <h3>NexGen + UDBHAV Inter-IIIT Hackathon</h3>
+              <p>Started building the NexGen study platform and reached Round 2 of UDBHAV.</p>
+            </article>
+          </li>
+
+          <li class="stop" data-kind="role" data-date="2026 · JAN" data-short="Private Tutor">
+            <div class="stop__marker mono"><span>2026 · JAN</span><i>ROLE</i></div>
+            <article class="stop__card panel" data-det data-label="role · tutor 0.97">
+              <div class="stop__meta mono"><span class="tag tag--live">● Present</span> Jan 2026 – now · Remote · Part-time</div>
+              <h3>Private Tutor</h3>
+              <p class="stop__org">Self-employed</p>
+              <p>Teaching core CS and maths subjects. The best way to really understand something is to explain it.</p>
+              <ul class="pills"><li>Probability</li><li>Statistics</li><li>Operating Systems</li><li>Computer Networks</li></ul>
+            </article>
+          </li>
+
+          <li class="stop stop--mini" data-kind="milestone" data-date="2026 · FEB" data-short="OSC Global Contributor">
+            <div class="stop__marker mono"><span>2026 · FEB</span><i>★</i></div>
+            <article class="stop__card panel" data-det data-label="milestone 0.95">
+              <span class="mile mono">★ Milestone</span>
+              <h3>Open Source Connect Global Contributor</h3>
+              <p>Same month: cleared Round 1 of the Nobel Research Sprint (AIIMS New Delhi × Pravega IISc).</p>
+            </article>
+          </li>
+
+          <li class="stop" data-kind="role" data-date="2026 · APR" data-short="Autonomous Drone Intern">
+            <div class="stop__marker mono"><span>2026 · APR</span><i>ROLE</i></div>
+            <article class="stop__card panel" data-det data-label="intern · drone 0.96">
+              <div class="stop__meta mono">Apr – Jul 2026 · Kurnool · Internship</div>
+              <h3>Navyam Autonomous Drone Development</h3>
+              <p class="stop__org">IIITDM Kurnool</p>
+              <p>Took autonomy from the road to the sky with a four-month internship on the institute’s autonomous drone project.</p>
+              <ul class="pills"><li>Drones</li><li>Autonomy</li></ul>
+            </article>
+          </li>
+
+          <li class="stop" data-kind="role" data-date="2026 · APR" data-short="Aspire Leadership · Cohort 2">
+            <div class="stop__marker mono"><span>2026 · APR</span><i>PROGRAM</i></div>
+            <article class="stop__card panel" data-det data-label="program · aspire 0.97">
+              <div class="stop__meta mono">Apr – Jul 2026 · Hyderabad · Remote · Part-time</div>
+              <h3>Aspire Leadership Program Member</h3>
+              <p class="stop__org">Aspire Institute · Cohort 2</p>
+              <p>A four-month leadership program covering software project management, business strategy, product development and interview skills.</p>
+              <ul class="pills"><li>Project Mgmt</li><li>Business Strategy</li><li>Product Development</li></ul>
+            </article>
+          </li>
+
+          <li class="stop" data-kind="role" data-date="2026 · JUL" data-short="DataWorks Club · Coordinator">
+            <div class="stop__marker mono"><span>2026 · JUL</span><i>ROLE</i></div>
+            <article class="stop__card panel" data-det data-label="role · coordinator 0.98">
+              <div class="stop__meta mono"><span class="tag tag--live">● Present</span> 1 yr 4 mo total · Kurnool · On-site</div>
+              <h3>DataWorks Club, IIITDM Kurnool</h3>
+              <div class="promo">
+                <div class="promo__step promo__step--now">
+                  <span class="promo__dot"></span>
+                  <div><strong>Coordinator</strong><span class="mono small muted">Jul 2026 – now</span></div>
+                </div>
+                <div class="promo__step">
+                  <span class="promo__dot"></span>
+                  <div><strong>Sub-Coordinator</strong><span class="mono small muted">Aug 2025 – Jul 2026</span></div>
+                </div>
+                <div class="promo__step">
+                  <span class="promo__dot"></span>
+                  <div><strong>Volunteer</strong><span class="mono small muted">Apr 2025</span></div>
+                </div>
+              </div>
+              <p>Went from volunteer to sub-coordinator to coordinator of the campus data club, leading a cross-functional team running EDA and data workshops.</p>
+              <ul class="pills"><li>EDA</li><li>Pandas</li><li>NumPy</li><li>Matplotlib</li><li>Team Leadership</li></ul>
+            </article>
+          </li>
+
+          <li class="stop stop--mini" data-kind="milestone" data-date="2026 · SEP" data-short="IBM South Finale · 4th / 25">
+            <div class="stop__marker mono"><span>2026 · SEP</span><i>★</i></div>
+            <article class="stop__card panel" data-det data-label="milestone 0.98">
+              <span class="mile mono">★ Milestone</span>
+              <h3>4th of 25 teams, IBM SkillsBuild South Finale</h3>
+              <p>Regional finale in Bengaluru (22 Sep). The result qualified us for nationals and earned a Certificate of Merit.</p>
+            </article>
+          </li>
+
+          <li class="stop" data-kind="role" data-date="2026 · SEP" data-short="AWS Student Builder Group Leader">
+            <div class="stop__marker mono"><span>2026 · SEP</span><i>ROLE</i></div>
+            <article class="stop__card panel" data-det data-label="role · leader 0.99">
+              <div class="stop__meta mono"><span class="tag tag--live">● Present</span> Sep 2026 – now · Kurnool · On-site</div>
+              <h3>AWS Student Builder Group Leader</h3>
+              <p class="stop__org">Amazon Web Services · Student Builder Group</p>
+              <p>Selected as an AWS Student Builder Group Leader and started the <strong>first AWS student builder group at IIITDM Kurnool</strong>, bringing students together to learn cloud and ship real projects.</p>
+              <ul class="pills"><li>AWS</li><li>Community</li><li>Leadership</li></ul>
+            </article>
+          </li>
+
+          <li class="stop stop--mini" data-kind="milestone" data-date="2026 · OCT" data-short="RizeOS Hackathon · 4th">
+            <div class="stop__marker mono"><span>2026 · OCT</span><i>★</i></div>
+            <article class="stop__card panel" data-det data-label="milestone 0.97">
+              <span class="mile mono">★ Milestone</span>
+              <h3>4th place, RizeOS Hackathon</h3>
+              <p>Also received the AWS SBG Leader badge and the AWS builder kit.</p>
+            </article>
+          </li>
+
+          <li class="stop stop--mini stop--now" data-kind="milestone" data-date="2026 · NOV" data-short="IBM National Finale · Nexara9">
+            <div class="stop__marker mono"><span>2026 · NOV</span><i>NOW</i></div>
+            <article class="stop__card panel" data-det data-label="milestone 0.99">
+              <span class="mile mono">★ Milestone · you are here</span>
+              <h3>IBM SkillsBuild National Finale</h3>
+              <p>Pitched at the national finale at IBM’s Bengaluru office, where the jury encouraged us to take the product to market. The same month, I announced <a class="nx" href="https://nexara9.me/" target="_blank" rel="noopener">Nexara9</a>.</p>
+            </article>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============ THINGS I'VE MADE ============ -->
+    <section class="section made" id="made" data-scene="made" aria-labelledby="made-title">
+      <header class="interlude container" data-interlude>
+        <span class="interlude__idx mono">[ 03 ] · WAYPOINT · DRONE VIEW</span>
+        <h2 id="made-title" class="interlude__title"><span data-split>Things I’ve</span> <span class="serif interlude__alt-strong" data-split>Made</span></h2>
+        <p class="interlude__sub">The name says it. Here’s what I build.</p>
+      </header>
+
+      <div class="container">
+        <article class="nexara tilt" data-reveal data-det data-label="venture · building">
+          <div class="nexara__orb" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="nexara__body">
+            <span class="tag tag--gold">● Live venture · Nov 2026</span>
+            <h3 class="nexara__name"><a class="nx" href="https://nexara9.me/" target="_blank" rel="noopener">Nexara9</a></h3>
+            <p>My venture: an open studio that builds and ships multiple products. One of its current projects is built for <strong>India’s Tier 2 and Tier 3 markets</strong>.</p>
+            <p class="muted small mono">NOW: OPEN TO ANGEL INVESTORS &amp; PARTNERS</p>
+            <div class="project__links">
+              <a class="btn btn--gold magnetic" href="https://nexara9.me/" target="_blank" rel="noopener">Visit nexara9.me <span aria-hidden="true">↗</span></a>
+              <a class="link-arrow" href="#contact">Investor or partner? Let’s talk →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Interactive perception demo -->
+        <div class="lab" id="lab" data-reveal>
+          <div class="lab__screen" data-det data-label="demo · interactive">
+            <canvas id="labCanvas" aria-label="Illustrative road scene for the perception demo" role="img"></canvas>
+            <div class="lab__scan" id="labScan" aria-hidden="true"></div>
+            <div class="lab__hud mono" aria-hidden="true">
+              <span><i class="rec"></i> CAM_FRONT · 1280×720</span>
+              <span id="labLatency">idle</span>
+            </div>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          </div>
+
+          <div class="lab__panel">
+            <div class="lab__title">
+              <span class="mono small lime">PERCEPTION LAB</span>
+              <h3>Try what the car sees.</h3>
+              <p class="muted">A small in-browser re-creation of the kind of output our self-driving team works on: object detection plus lane detection. Press <strong>Run inference</strong> to try it. It’s an illustration only; no real model runs here.</p>
+            </div>
+
+            <div class="lab__controls">
+              <button class="btn btn--primary btn--block" id="runInference">
+                <span>▶ Run inference</span>
+              </button>
+              <label class="switch">
+                <input type="checkbox" id="laneToggle" checked />
+                <span class="switch__ui" aria-hidden="true"></span>
+                <span>Lane detection overlay</span>
+              </label>
+              <label class="slider">
+                <span class="slider__row"><span>Confidence threshold</span><output id="confOut" class="mono">0.50</output></span>
+                <input type="range" id="confRange" min="0.2" max="0.95" step="0.05" value="0.5" />
+              </label>
+            </div>
+
+            <pre class="lab__log mono" id="labLog" aria-live="polite">&gt; awaiting frame…</pre>
+          </div>
+        </div>
+
+        <!-- Project cards -->
+        <div class="projects">
+          <article class="project panel tilt" data-reveal data-det data-label="vision · car 0.97">
+            <div class="project__top">
+              <div class="project__icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><path d="M8 40 20 8h8l12 32" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M24 14v4M24 24v5M24 35v5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+              </div>
+              <span class="project__idx mono">P-01</span>
+            </div>
+            <h3>Self-Driving Vehicle Perception</h3>
+            <p>Lane and object detection for IIITDM Kurnool’s autonomous vehicle. Object detection runs on YOLOv8, and the team is now moving into AI applications.</p>
+            <ul class="pills"><li>YOLOv8</li><li>OpenCV</li><li>Roboflow</li></ul>
+            <div class="project__links"><a class="plink" data-gh="self-driving" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg><span>View on GitHub</span><span aria-hidden="true">↗</span></a></div>
+          </article>
+
+          <article class="project panel tilt" data-reveal data-det data-label="aerial · drone 0.95">
+            <div class="project__top">
+              <div class="project__icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="38" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="10" cy="38" r="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="38" cy="38" r="6" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 14l20 20M34 14 14 34" stroke="currentColor" stroke-width="2.5"/><rect x="18" y="18" width="12" height="12" rx="3" fill="currentColor"/></svg>
+              </div>
+              <span class="project__idx mono">P-02</span>
+            </div>
+            <h3>Autonomous Drone Development</h3>
+            <p>A four-month internship on the institute’s Navyam autonomous drone project. (That’s the drone escorting the car in the 3D scene.)</p>
+            <ul class="pills"><li>Autonomy</li><li>UAV</li></ul>
+            <div class="project__links"><a class="plink" data-gh="drone" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg><span>View on GitHub</span><span aria-hidden="true">↗</span></a></div>
+          </article>
+
+          <article class="project panel tilt" data-reveal data-det data-label="edtech · nexgen 0.96">
+            <div class="project__top">
+              <div class="project__icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M17 42h14M24 34v8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M12 26v-6M19 26v-10M26 26v-4M33 26v-12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+              </div>
+              <span class="project__idx mono">P-03</span>
+            </div>
+            <div class="project__meta mono">DEC 2025 – JAN 2026 · WITH SUJAL</div>
+            <h3>NexGen: Educational Platform</h3>
+            <p>A student dashboard that brings study resources, syllabus-progress tracking, peer chat and AI study tools together in one place. Built as a high-fidelity frontend prototype.</p>
+            <ul class="pills"><li>HTML5</li><li>CSS3</li><li>JavaScript</li><li>Gemini API</li></ul>
+            <div class="project__links"><a class="plink" data-gh="nexgen" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg><span>View on GitHub</span><span aria-hidden="true">↗</span></a></div>
+          </article>
+
+          <article class="project panel tilt" data-reveal data-det data-label="agent · persuas 0.95">
+            <div class="project__top">
+              <div class="project__icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><path d="M6 36 18 22l8 8 16-18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 12h10v10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="22" r="3" fill="currentColor"/></svg>
+              </div>
+              <span class="project__idx mono">P-04</span>
+            </div>
+            <h3>Persuas</h3>
+            <p>An agent that finds at-risk revenue and decides whether stepping in is worth it. It acts through <strong>Razorpay</strong>, measures how much of the recovery it actually caused, and asks the wider network whether the fault is even its merchant’s to fix.</p>
+            <ul class="pills"><li>AI Agent</li><li>Razorpay</li><li>Causal impact</li></ul>
+            <div class="project__links"><a class="plink" data-gh="persuas" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg><span>View on GitHub</span><span aria-hidden="true">↗</span></a></div>
+          </article>
+
+          <article class="project project--wide panel" data-reveal data-det data-label="compiler · ans 0.98">
+            <div class="project__wide-text">
+              <div class="project__top">
+                <div class="project__meta mono">LANGUAGE DESIGN · COMPILERS</div>
+                <span class="project__idx mono">P-05</span>
+              </div>
+              <h3>ANS Compiler <span class="serif muted">(Pseudo++)</span></h3>
+              <p>A readable custom language for algorithmic and object-oriented logic, with a compiler toolchain built from scratch. It parses source code into an AST, keeps a symbol table, generates three-address code and translates the result into a native C++ executable.</p>
+              <ul class="pills"><li>Flex (Lex)</li><li>Bison (Yacc)</li><li>C++</li><li>AST</li><li>TAC</li></ul>
+              <div class="project__links"><a class="plink" data-gh="ans-compiler" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><use href="#i-gh"/></svg><span>View on GitHub</span><span aria-hidden="true">↗</span></a></div>
+            </div>
+            <ol class="pipeline mono" aria-label="Compiler pipeline">
+              <li><span>01</span>Pseudo++ source</li>
+              <li><span>02</span>Lexer · Flex</li>
+              <li><span>03</span>Parser · Bison</li>
+              <li><span>04</span>AST + symbol table</li>
+              <li><span>05</span>Three-address code</li>
+              <li class="pipeline__out"><span>06</span>C++ → native exe</li>
+            </ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ WINS / CERTIFICATIONS ============ -->
+    <section class="section wins" id="wins" data-scene="wins" aria-labelledby="wins-title">
+      <header class="interlude container" data-interlude>
+        <span class="interlude__idx mono">[ 04 ] · WAYPOINT · CELEBRATION</span>
+        <h2 id="wins-title" class="interlude__title"><span data-split>Detected Wins</span><span class="serif muted interlude__alt"> / honors</span></h2>
+        <p class="interlude__sub">Hackathons, honors and all 12 certifications, each in its own bounding box. Filter by class, and watch the sky.</p>
+      </header>
+
+      <div class="container">
+        <div class="filters" role="toolbar" aria-label="Filter achievements" data-reveal>
+          <button class="filter is-active" data-filter="all" aria-pressed="true">all</button>
+          <button class="filter" data-filter="hackathon" aria-pressed="false">hackathon</button>
+          <button class="filter" data-filter="opensource" aria-pressed="false">open_source</button>
+          <button class="filter" data-filter="cloud" aria-pressed="false">cloud</button>
+          <button class="filter" data-filter="leadership" aria-pressed="false">leadership</button>
+          <button class="filter" data-filter="research" aria-pressed="false">research</button>
+          <button class="filter" data-filter="cert" aria-pressed="false">◆ certified</button>
+        </div>
+
+        <ul class="wins__grid" id="winsGrid">
+          <li class="win win--xl tilt" data-cat="hackathon">
+            <span class="win__lbl mono">hackathon<b class="conf"> 0.99</b></span>
+            <div class="win__big">2×</div>
+            <h3>Hackathon Winner</h3>
+            <p>Two hackathon wins and counting.</p>
+          </li>
+
+          <li class="win win--xl win--ibm tilt" data-cat="hackathon cert">
+            <span class="win__lbl mono">competition<b class="conf"> 0.99</b></span>
+            <div class="win__eyebrow mono">IBM SkillsBuild × SkillUp Hackathon ’26</div>
+            <h3 class="win__title-lg">National Finalist</h3>
+            <ol class="ladder">
+              <li><span class="mono">SEP</span> Regional Finalist · Certificate of Merit</li>
+              <li><span class="mono">22 SEP</span> 4th of 25 teams · South finale, Bengaluru</li>
+              <li class="is-top"><span class="mono">NOV</span> National Finale · IBM office, Bengaluru</li>
+            </ol>
+            <div class="cert-row"><a class="cert mono" data-cert="ibm-national-finalist" data-on="◆ National Finalist ↗" target="_blank" rel="noopener">◆ National Finalist</a><a class="cert mono" data-cert="ibm-regional-finalist" data-on="◆ Regional Finalist ↗" target="_blank" rel="noopener">◆ Regional Finalist</a><a class="cert mono" data-cert="skillup-certificate-of-merit" data-on="◆ Certificate of Merit ↗" target="_blank" rel="noopener">◆ Certificate of Merit</a></div>
+          </li>
+
+          <li class="win win--tall tilt" data-cat="cloud leadership cert">
+            <span class="win__lbl mono">cloud<b class="conf"> 0.99</b></span>
+            <div class="win__badge" aria-hidden="true">
+              <svg viewBox="0 0 80 80"><polygon points="40,4 72,22 72,58 40,76 8,58 8,22" fill="none" stroke="currentColor" stroke-width="2.5"/><polygon points="40,14 63,27 63,53 40,66 17,53 17,27" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/><text x="40" y="45" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="currentColor">SBGL</text></svg>
+            </div>
+            <h3>AWS SBG Leader Badge</h3>
+            <p>Amazon Web Services · Oct 2026. Founding leader of the first AWS Student Builder Group at IIITDM Kurnool.</p>
+            <a class="cert mono" data-cert="aws-sbg-leader-badge" data-on="◆ View badge ↗" target="_blank" rel="noopener">◆ AWS-issued badge</a>
+          </li>
+
+          <li class="win tilt" data-cat="hackathon">
+            <span class="win__lbl mono">hackathon<b class="conf"> 0.97</b></span>
+            <h3>RizeOS Hackathon</h3>
+            <p>4th place · Oct 2026.</p>
+          </li>
+          <li class="win tilt" data-cat="hackathon cert">
+            <span class="win__lbl mono">hackathon<b class="conf"> 0.97</b></span>
+            <h3>Flipkart GRiD 8.0</h3>
+            <p>Semi-finalist in Flipkart’s national engineering challenge.</p>
+            <a class="cert mono" data-cert="flipkart-grid-8" data-on="◆ View certificate ↗" target="_blank" rel="noopener">◆ certified</a>
+          </li>
+          <li class="win tilt" data-cat="hackathon cert">
+            <span class="win__lbl mono">hackathon<b class="conf"> 0.95</b></span>
+            <h3>UDBHAV Inter-IIIT</h3>
+            <p>Reached Round 2 · Dec 2025 · Unstop.</p>
+            <a class="cert mono" data-cert="udbhav-inter-iiit" data-on="◆ View certificate ↗" target="_blank" rel="noopener">◆ certified</a>
+          </li>
+          <li class="win tilt" data-cat="hackathon cert">
+            <span class="win__lbl mono">competition<b class="conf"> 0.94</b></span>
+            <h3>AlgoUtsav 2026</h3>
+            <p>Preliminary round · Jan 2026 · Unstop.</p>
+            <a class="cert mono" data-cert="algoutsav-2026" data-on="◆ View certificate ↗" target="_blank" rel="noopener">◆ certified</a>
+          </li>
+          <li class="win tilt" data-cat="hackathon cert">
+            <span class="win__lbl mono">hackathon<b class="conf"> 0.95</b></span>
+            <h3>GDG TechSprint · NexGen</h3>
+            <p>TechSprint by GDG on Campus GSSSIETW.</p>
+            <a class="cert mono" data-cert="gdg-techsprint-nexgen" data-on="◆ View certificate ↗" target="_blank" rel="noopener">◆ certified</a>
+          </li>
+          <li class="win tilt" data-cat="opensource cert">
+            <span class="win__lbl mono">open_source<b class="conf"> 0.98</b></span>
+            <h3>OSC Global ’26</h3>
+            <p>Open Source Connect Global Contributor (Feb 2026), plus the Global Workshop.</p>
+            <div class="cert-row"><a class="cert mono" data-cert="osc-global-contributor" data-on="◆ Global Contributor ↗" target="_blank" rel="noopener">◆ Global Contributor</a><a class="cert mono" data-cert="osc-global-workshop" data-on="◆ Global Workshop ↗" target="_blank" rel="noopener">◆ Global Workshop</a></div>
+          </li>
+          <li class="win tilt" data-cat="opensource">
+            <span class="win__lbl mono">open_source<b class="conf"> 0.98</b></span>
+            <h3>GSSoC ’25</h3>
+            <p>GirlScript Summer of Code 2025.</p>
+          </li>
+          <li class="win tilt" data-cat="opensource">
+            <span class="win__lbl mono">open_source<b class="conf"> 0.96</b></span>
+            <h3>OSC India ’25</h3>
+            <p>Open Source Connect India 2025.</p>
+          </li>
+          <li class="win tilt" data-cat="research cert">
+            <span class="win__lbl mono">research<b class="conf"> 0.95</b></span>
+            <h3>Nobel Research Sprint</h3>
+            <p>Round 1 · Feb 2026 · AIIMS New Delhi, GAIMs &amp; Pravega IISc.</p>
+            <a class="cert mono" data-cert="nobel-research-sprint" data-on="◆ View certificate ↗" target="_blank" rel="noopener">◆ certified</a>
+          </li>
+          <li class="win tilt" data-cat="leadership cert">
+            <span class="win__lbl mono">leadership<b class="conf"> 0.94</b></span>
+            <h3>Female Volunteer</h3>
+            <p>DataWorks Club, IIITDM Kurnool · Apr 2025. Where the club journey began.</p>
+            <a class="cert mono" data-cert="dataworks-volunteer" data-on="◆ View certificate ↗" target="_blank" rel="noopener">◆ certified</a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ STACK / SENSOR FUSION ============ -->
+    <section class="section stack" id="stack" data-scene="stack" aria-labelledby="stack-title">
+      <header class="interlude container" data-interlude>
+        <span class="interlude__idx mono">[ 05 ] · WAYPOINT · SENSOR FUSION</span>
+        <h2 id="stack-title" class="interlude__title"><span data-split>Sensor Fusion</span><span class="serif muted interlude__alt"> / skills</span></h2>
+        <p class="interlude__sub">30 skills from four sensors, fused into one picture. Hover or tap a sensor and it lights up on the car.</p>
+      </header>
+
+      <div class="container">
+        <div class="fusion">
+          <button class="sensor panel" type="button" data-sensor="cam" aria-pressed="false" data-reveal>
+            <span class="sensor__head">
+              <span class="sensor__ic mono">CAM</span>
+              <span class="sensor__name">Vision &amp; Data</span>
+              <span class="sensor__n mono">07</span>
+            </span>
+            <span class="skills">
+              <span>OpenCV</span><span>YOLOv8</span><span>Roboflow</span><span>Pandas</span><span>NumPy</span><span>Matplotlib</span><span>EDA</span>
+            </span>
+          </button>
+          <button class="sensor panel" type="button" data-sensor="lidar" aria-pressed="false" data-reveal>
+            <span class="sensor__head">
+              <span class="sensor__ic mono">LiDAR</span>
+              <span class="sensor__name">Code &amp; Systems</span>
+              <span class="sensor__n mono">12</span>
+            </span>
+            <span class="skills">
+              <span>C++</span><span>Python</span><span>JavaScript</span><span>HTML</span><span>CSS</span>
+              <span>Data Structures</span><span>Competitive Programming</span><span>Back-End Web Dev</span>
+              <span class="top">Oracle Database</span><span>APIs</span><span>IBM Bob</span><span>Adversarial Engine</span>
+            </span>
+          </button>
+          <button class="sensor panel" type="button" data-sensor="radar" aria-pressed="false" data-reveal>
+            <span class="sensor__head">
+              <span class="sensor__ic mono">RADAR</span>
+              <span class="sensor__name">Product &amp; Leadership</span>
+              <span class="sensor__n mono">07</span>
+            </span>
+            <span class="skills">
+              <span class="top">Business Strategy</span><span class="top">Product Development</span>
+              <span>Software Project Mgmt</span><span>Project Management</span>
+              <span>Cross-functional Leadership</span><span>Interview Skills</span><span>Volunteering</span>
+            </span>
+          </button>
+          <button class="sensor panel" type="button" data-sensor="imu" aria-pressed="false" data-reveal>
+            <span class="sensor__head">
+              <span class="sensor__ic mono">IMU</span>
+              <span class="sensor__name">CS Fundamentals</span>
+              <span class="sensor__n mono">04</span>
+            </span>
+            <span class="skills">
+              <span>Operating Systems</span><span>Computer Networking</span><span>Probability</span><span>Statistics</span>
+            </span>
+            <span class="sensor__note muted small">The subjects I tutor.</span>
+          </button>
+        </div>
+        <p class="mono small muted legend"><span class="top-dot"></span> Top skills on LinkedIn</p>
+      </div>
+    </section>
+
+    <!-- ============ CONTACT / DESTINATION ============ -->
+    <section class="section contact" id="contact" data-scene="contact" aria-labelledby="contact-title">
+      <div class="container">
+        <div class="contact__card" data-reveal>
+          <div class="contact__avatar" aria-hidden="true">
+            <img src="assets/navya-avatar.jpg" alt="" width="160" height="160" loading="lazy" onerror="this.parentElement.classList.add('is-empty')" />
+            <span>NM</span>
+          </div>
+          <div class="contact__flag mono" aria-hidden="true">◉ DESTINATION REACHED</div>
+          <h2 id="contact-title" class="contact__title">
+            Let’s build something<br /><span class="serif">worth detecting.</span>
+          </h2>
+          <p class="contact__sub">Open to internships, collaborations, hackathon teams, and conversations about computer vision, cloud, or community.</p>
+
+          <div class="contact__actions">
+            <button class="email" id="copyEmail" data-email="navyamade152@gmail.com" aria-label="Copy email address navyamade152@gmail.com">
+              <span class="email__addr">navyamade152@gmail.com</span>
+              <span class="email__hint mono" id="copyHint">click to copy</span>
+            </button>
+            <div class="contact__links">
+              <a class="btn btn--primary magnetic" href="mailto:navyamade152@gmail.com">Say hello</a>
+              <a class="btn btn--ghost" href="https://www.linkedin.com/in/navya-made-7236b633a/" target="_blank" rel="noopener">LinkedIn ↗</a>
+              <a class="btn btn--ghost" data-gh="profile" target="_blank" rel="noopener" hidden>GitHub ↗</a>
+              <a class="btn btn--ghost" href="https://nexara9.me/" target="_blank" rel="noopener"><span class="nx">Nexara9</span> ↗</a>
+              <a class="btn btn--ghost" href="assets/Navya_Made_Resume.pdf" download>Résumé ↓</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__row">
+      <span class="mono small">© <span id="year">2026</span> Navya Made · Kurnool, India</span>
+      <span class="mono small muted">Designed &amp; <span class="serif">Made</span> with care · <kbd>P</kbd> perception · <kbd>T</kbd> day/night · <kbd>M</kbd> sound · <kbd>A</kbd>/<kbd>N</kbd> autopilot</span>
+    </div>
+  </footer>
+
+  <!-- ============ DRIVE HUD ============ -->
+  <div class="cluster" id="cluster" aria-hidden="true">
+    <div class="cluster__gear" id="gear"><span data-g="P" class="is-on">P</span><span data-g="R">R</span><span data-g="N">N</span><span data-g="D">D</span></div>
+    <div class="cluster__speed"><b id="spd">0</b><small>km/h</small></div>
+    <div class="cluster__trip">
+      <span class="cluster__wp mono" id="wp">WP 00 · ORIGIN</span>
+      <i class="cluster__bar"><b id="tripBar"></b></i>
+    </div>
+  </div>
+  <div class="minimap" id="minimap" aria-hidden="true">
+    <canvas id="minimapCanvas"></canvas>
+    <span class="minimap__lbl mono">NAV · 300 m</span>
+  </div>
+  <div class="perc-hud mono" id="percHud" aria-hidden="true">
+    <span>◉ PERCEPTION</span><span>OBJ <b id="objCount">0</b></span><span>LANES <b>4</b></span><span>LAT <b id="latHud">11.8</b> ms</span>
+  </div>
+
+  <!-- ============ COMMAND PALETTE ============ -->
+  <div class="cmd" id="cmd" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
+    <div class="cmd__backdrop" data-close></div>
+    <div class="cmd__box">
+      <input class="cmd__input" id="cmdInput" type="text" placeholder="Where to? Type a command…" autocomplete="off" aria-label="Search commands" />
+      <ul class="cmd__list" id="cmdList" role="listbox"></ul>
+      <div class="cmd__foot mono"><span>↑↓ navigate</span><span>↵ select</span><span>esc close</span></div>
+    </div>
+  </div>
+
+  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- shared icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-gh" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+  </svg>
+
+  <script src="js/links.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/world.js"></script>
+</body>
+</html>
